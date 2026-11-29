@@ -26,6 +26,11 @@ public sealed class AdminController(
     /// </summary>
     private const long MaxUploadSize = 32L * 1024 * 1024 * 1024;
 
+    /// <summary>
+    /// The largest upload accepted as a form post, which is buffered to a temporary file whole.
+    /// </summary>
+    private const long MaxFormUploadSize = 512L * 1024 * 1024;
+
     [HttpGet("")]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
@@ -165,49 +170,80 @@ public sealed class AdminController(
     }
 
     /// <summary>
-    /// Takes the rules and the archive the workstation produced. Nothing is applied here: the
-    /// upload is followed by a preview, and only then by stage 2. The admin page sends this with
-    /// XMLHttpRequest to follow the upload's progress and reads the outcome from the answer; a
-    /// plain form post, from a browser without script, still redirects back.
+    /// Takes one file the workstation produced, as the plain request body, which is how the page's
+    /// script uploads: a multipart form has to be read whole before the files in it can be reached,
+    /// so the framework first buffers it to a temporary file the size of the upload. For an archive
+    /// of several gigabytes that copy is both a second write of every byte and a demand on the
+    /// temporary directory that it may not be able to meet. A plain body is written straight
+    /// through, so nothing is buffered and every byte is written once.
+    ///
+    /// Nothing is applied here: the upload is followed by a preview, and only then by stage 2.
+    /// </summary>
+    [HttpPost("FileTransfer/Upload/{kind}")]
+    [ValidateAntiForgeryToken]
+    [RequestSizeLimit(MaxUploadSize)]
+    public async Task<IActionResult> UploadFile(string kind, CancellationToken cancellationToken)
+    {
+        if (Request.ContentLength == 0)
+            return BadRequest(new { error = "The upload was empty." });
+
+        if (await SaveUpload(kind, Request.Body, cancellationToken) is not { } name)
+            return BadRequest(new { error = $"'{kind}' is not a file this page uploads." });
+
+        return Json(new { message = $"Uploaded {name}." });
+    }
+
+    /// <summary>
+    /// The same upload as a form post, for a browser without script. It buffers, so it is held to a
+    /// size a temporary copy can be expected to survive; the script's upload has no such limit.
     /// </summary>
     [HttpPost("FileTransfer/Upload")]
     [ValidateAntiForgeryToken]
-    [RequestFormLimits(MultipartBodyLengthLimit = MaxUploadSize)]
-    [RequestSizeLimit(MaxUploadSize)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxFormUploadSize)]
+    [RequestSizeLimit(MaxFormUploadSize)]
     public async Task<IActionResult> Upload(IFormFile? rules, IFormFile? archive, CancellationToken cancellationToken)
     {
         if (rules is null && archive is null)
         {
-            const string error = "Choose a rules file, an archive, or both.";
-            if (WantsJson)
-                return BadRequest(new { error });
-
-            TempData["ErrorMessage"] = error;
+            TempData["ErrorMessage"] = "Choose a rules file, an archive, or both.";
             return RedirectToAction(nameof(FileTransfer));
         }
 
         var uploaded = new List<string>();
 
-        if (rules is { Length: > 0 })
+        foreach (var (kind, file) in new[] { ("rules", rules), ("archive", archive) })
         {
-            await using var stream = rules.OpenReadStream();
-            await fileTransfer.SaveRulesAsync(stream, cancellationToken);
-            uploaded.Add(FileTransferService.RulesName);
+            if (file is not { Length: > 0 })
+                continue;
+
+            await using var stream = file.OpenReadStream();
+            if (await SaveUpload(kind, stream, cancellationToken) is { } name)
+                uploaded.Add(name);
         }
 
-        if (archive is { Length: > 0 })
-        {
-            await using var stream = archive.OpenReadStream();
-            await fileTransfer.SaveArchiveAsync(stream, cancellationToken);
-            uploaded.Add(FileTransferService.ArchiveName);
-        }
-
-        var message = $"Uploaded {string.Join(" and ", uploaded)}. Review the preview below before applying.";
-        if (WantsJson)
-            return Json(new { message });
-
-        TempData["Message"] = message;
+        TempData["Message"] = $"Uploaded {string.Join(" and ", uploaded)}. Review the preview below before applying.";
         return RedirectToAction(nameof(FileTransfer));
+    }
+
+    /// <summary>
+    /// Writes one upload to its place in the transfer directory. <see langword="null"/> when the
+    /// kind is not one of the two files the page takes.
+    /// </summary>
+    private async Task<string?> SaveUpload(string kind, Stream content, CancellationToken cancellationToken)
+    {
+        if (string.Equals(kind, "rules", StringComparison.OrdinalIgnoreCase))
+        {
+            await fileTransfer.SaveRulesAsync(content, cancellationToken);
+            return FileTransferService.RulesName;
+        }
+
+        if (string.Equals(kind, "archive", StringComparison.OrdinalIgnoreCase))
+        {
+            await fileTransfer.SaveArchiveAsync(content, cancellationToken);
+            return FileTransferService.ArchiveName;
+        }
+
+        return null;
     }
 
     /// <summary>

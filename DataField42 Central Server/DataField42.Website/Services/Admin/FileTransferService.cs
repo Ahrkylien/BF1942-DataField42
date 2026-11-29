@@ -96,21 +96,48 @@ public sealed class FileTransferService(IOptions<WebsiteOptions> options, Checks
     /// <summary>
     /// Stores an uploaded rule set, replacing any previous one.
     /// </summary>
-    public async Task SaveRulesAsync(Stream content, CancellationToken cancellationToken)
-    {
-        Directory.CreateDirectory(WorkingDirectory);
-        await using var stream = File.Create(RulesPath);
-        await content.CopyToAsync(stream, cancellationToken);
-    }
+    public Task SaveRulesAsync(Stream content, CancellationToken cancellationToken) => SaveUploadAsync(RulesPath, content, cancellationToken);
 
     /// <summary>
     /// Stores an uploaded archive of new files, replacing any previous one.
     /// </summary>
-    public async Task SaveArchiveAsync(Stream content, CancellationToken cancellationToken)
+    public Task SaveArchiveAsync(Stream content, CancellationToken cancellationToken) => SaveUploadAsync(ArchivePath, content, cancellationToken);
+
+    /// <summary>
+    /// Writes an upload next to where it belongs and moves it into place only once it has arrived
+    /// whole. An upload is read straight from the request as it comes in, and the archive takes
+    /// minutes, so a connection that breaks off halfway would otherwise leave a truncated file
+    /// where a usable one was.
+    /// </summary>
+    private static async Task SaveUploadAsync(string path, Stream content, CancellationToken cancellationToken)
     {
-        Directory.CreateDirectory(WorkingDirectory);
-        await using var stream = File.Create(ArchivePath);
-        await content.CopyToAsync(stream, cancellationToken);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        string partialPath = $"{path}.part";
+
+        try
+        {
+            await using (var stream = File.Create(partialPath))
+                await content.CopyToAsync(stream, cancellationToken);
+
+            File.Move(partialPath, path, overwrite: true);
+        }
+        catch
+        {
+            TryDelete(partialPath);
+            throw;
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (IOException)
+        {
+            // An abandoned part file is harmless: the next upload writes over it.
+        }
     }
 
     /// <summary>

@@ -1,10 +1,14 @@
-// The file transfer upload form: the archive runs to several gigabytes, so the upload is sent with
-// XMLHttpRequest, which reports how much has gone out, instead of letting the browser post the form
-// and leave the person on a blank page for minutes with nothing to go by.
+// The file transfer upload form.
 //
-// The form works on its own as an ordinary post. This takes it over: a bar fills while the bytes go
-// out, and when the server answers, the parts of the page that show the result are swapped in. The
-// form is one of those parts, so it is looked up again on every use rather than held onto.
+// The archive runs to several gigabytes, so each chosen file is sent on its own as the plain body
+// of a request, with XMLHttpRequest, which reports how much has gone out. Posting the form the
+// ordinary way would leave the person on a blank page for minutes with nothing to go by, and makes
+// the server buffer the whole multipart body to a temporary file before it can read it.
+//
+// The form still works on its own without script, which is what its action is for. This takes it
+// over: a bar fills while the bytes go out, and when the server answers, the parts of the page that
+// show the result are swapped in. The form is one of those parts, so it is looked up again on every
+// use rather than held onto.
 (() => {
     'use strict';
 
@@ -47,11 +51,47 @@
         form.querySelector('button[type="submit"]').disabled = false;
     };
 
-    document.addEventListener('submit', event => {
+    // Sends one file as the whole request body. `onSent` is called with how many of its bytes have
+    // gone out so far, which the caller adds to what the files before it already sent.
+    const send = (form, file, onSent) => new Promise((resolve, reject) => {
+        const request = new XMLHttpRequest();
+
+        request.upload.addEventListener('progress', progress => onSent(progress.loaded));
+
+        request.addEventListener('load', () => {
+            onSent(file.size);
+
+            let body = {};
+            try {
+                body = JSON.parse(request.responseText);
+            } catch { /* An error page rather than an answer; the status says enough. */ }
+
+            if (request.status < 200 || request.status >= 300) {
+                reject(new Error(body.error ?? `The upload failed (${request.status}).`));
+                return;
+            }
+
+            resolve(body.message ?? `Uploaded ${file.name}.`);
+        });
+
+        request.addEventListener('error', () => reject(new Error('Could not reach the server.')));
+        request.addEventListener('abort', () => reject(new Error('The upload was stopped.')));
+
+        request.open('POST', `${form.action}/${file.field}`);
+        request.setRequestHeader('Accept', 'application/json');
+        request.setRequestHeader('Content-Type', 'application/octet-stream');
+        request.setRequestHeader('RequestVerificationToken', form.querySelector('[name="__RequestVerificationToken"]').value);
+        request.send(file.body);
+    });
+
+    document.addEventListener('submit', async event => {
         const form = event.target;
         if (!form.matches?.('[data-upload-form]')) return;
 
-        const files = [...form.querySelectorAll('input[type="file"]')].flatMap(input => [...input.files]);
+        const files = [...form.querySelectorAll('input[type="file"]')]
+            .filter(input => input.files.length > 0)
+            .map(input => ({ field: input.name, body: input.files[0], name: input.files[0].name, size: input.files[0].size }));
+
         if (!files.length) return; // Nothing chosen: let the server answer with its own complaint.
 
         event.preventDefault();
@@ -60,7 +100,6 @@
         const bar = form.querySelector('.uploadProgress');
         const fill = form.querySelector('.uploadBarFill');
         const state = form.querySelector('.uploadState');
-        const request = new XMLHttpRequest();
         const started = performance.now();
 
         form.querySelector('button[type="submit"]').disabled = true;
@@ -69,56 +108,36 @@
         fill.style.width = '0%';
         state.textContent = `Uploading ${size(total)}…`;
 
-        request.upload.addEventListener('progress', progress => {
-            const percentage = progress.lengthComputable ? (progress.loaded / progress.total) * 100 : 0;
+        const report = sent => {
+            const percentage = (sent / total) * 100;
             fill.style.width = `${percentage}%`;
 
             const seconds = (performance.now() - started) / 1000;
-            const speed = seconds > 0 ? progress.loaded / seconds : 0;
-            const left = speed > 0 && progress.lengthComputable ? (progress.total - progress.loaded) / speed : NaN;
-            const remaining = duration(left);
+            const speed = seconds > 0 ? sent / seconds : 0;
+            const remaining = speed > 0 ? duration((total - sent) / speed) : '';
 
-            state.textContent = `${size(progress.loaded)} of ${size(progress.total)} (${Math.round(percentage)}%)`
+            state.textContent = `${size(sent)} of ${size(total)} (${Math.round(percentage)}%)`
                 + (speed > 0 ? ` — ${size(speed)}/s` : '')
                 + (remaining ? ` — ${remaining} left` : '');
-        });
+        };
 
-        // The last byte is out, but the server is still saving the archive and reading the rules.
-        request.upload.addEventListener('load', () => {
-            fill.style.width = '100%';
-            state.textContent = 'Uploaded. The server is saving it…';
-        });
+        try {
+            const messages = [];
+            let done = 0;
 
-        request.addEventListener('load', async () => {
-            let body = {};
-            try {
-                body = JSON.parse(request.responseText);
-            } catch { /* An error page rather than an answer; the status says enough. */ }
-
-            if (request.status < 200 || request.status >= 300) {
-                settle();
-                showMessage(body.error ?? `The upload failed (${request.status}).`);
-                return;
+            for (const file of files) {
+                messages.push(await send(form, file, sent => report(done + sent)));
+                done += file.size;
             }
 
-            state.textContent = '';
+            // The last byte is out, but the server is still reading the rules and the archive.
+            state.textContent = 'Uploaded. The server is reading it…';
             await window.AdminPage.refreshRegions();
             settle();
-            showMessage(body.message ?? 'Uploaded.', '#57a857');
-        });
-
-        request.addEventListener('error', () => {
+            showMessage(`${messages.join(' ')} Review the preview below before applying.`, '#57a857');
+        } catch (error) {
             settle();
-            showMessage('Could not reach the server.');
-        });
-
-        request.addEventListener('abort', () => {
-            settle();
-            showMessage('The upload was stopped.');
-        });
-
-        request.open('POST', form.action);
-        request.setRequestHeader('Accept', 'application/json');
-        request.send(new FormData(form));
+            showMessage(error.message);
+        }
     });
 })();
