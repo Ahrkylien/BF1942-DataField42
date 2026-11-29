@@ -76,9 +76,11 @@
 	<div class='titleBox'>Step 2 &mdash; upload what the workstation made</div>
 </div>
 <div style='clear: both;'></div>
-<div class='container fullW'>
+<div class='container fullW' data-region="upload">
 	<div class='textBox'>
-		<form method="post" action="/Admin/FileTransfer/Upload" enctype="multipart/form-data">
+		@* Works as an ordinary post without script, and is taken over by admin-upload.js when there is
+		   one, which sends it with XMLHttpRequest so the bar below shows the bytes going out. *@
+		<form method="post" action="/Admin/FileTransfer/Upload" enctype="multipart/form-data" data-upload-form>
 			@Html.AntiForgeryToken()
 			@foreach (var (label, field, accept, file) in new[] { ("Rules (rules.json)", "rules", ".json", Model.Rules), ("New files (newFiles.zip)", "archive", ".zip", Model.Archive) })
 			{
@@ -92,6 +94,13 @@
 				</div>
 			}
 			<button class='btn' type="submit" style='margin-left:0px;'>Upload</button>
+			<span class='uploadMessage' style='margin-left:10px;' hidden></span>
+			<div class='uploadProgress' style='margin-top:10px;' hidden>
+				<div class='uploadState' style='color:#8a8a8a;'></div>
+				<div style='position:relative;width:100%;max-width:400px;background:#090b12;height:20px;border:solid 2px #233050;margin-top:6px;'>
+					<div class='uploadBarFill' style='width:0%;background:#57a857;height:16px;transition:width .4s ease;'></div>
+				</div>
+			</div>
 		</form>
 	</div>
 </div>
@@ -126,3 +135,4 @@ else
 }
 </div>
 @await Html.PartialAsync("_JobPolling")
+<script src="/static/js/admin-upload.js" defer></script>

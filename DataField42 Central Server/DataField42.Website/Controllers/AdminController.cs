@@ -166,7 +166,9 @@ public sealed class AdminController(
 
     /// <summary>
     /// Takes the rules and the archive the workstation produced. Nothing is applied here: the
-    /// upload is followed by a preview, and only then by stage 2.
+    /// upload is followed by a preview, and only then by stage 2. The admin page sends this with
+    /// XMLHttpRequest to follow the upload's progress and reads the outcome from the answer; a
+    /// plain form post, from a browser without script, still redirects back.
     /// </summary>
     [HttpPost("FileTransfer/Upload")]
     [ValidateAntiForgeryToken]
@@ -176,7 +178,11 @@ public sealed class AdminController(
     {
         if (rules is null && archive is null)
         {
-            TempData["ErrorMessage"] = "Choose a rules file, an archive, or both.";
+            const string error = "Choose a rules file, an archive, or both.";
+            if (WantsJson)
+                return BadRequest(new { error });
+
+            TempData["ErrorMessage"] = error;
             return RedirectToAction(nameof(FileTransfer));
         }
 
@@ -196,7 +202,11 @@ public sealed class AdminController(
             uploaded.Add(FileTransferService.ArchiveName);
         }
 
-        TempData["Message"] = $"Uploaded {string.Join(" and ", uploaded)}. Review the preview below before applying.";
+        var message = $"Uploaded {string.Join(" and ", uploaded)}. Review the preview below before applying.";
+        if (WantsJson)
+            return Json(new { message });
+
+        TempData["Message"] = message;
         return RedirectToAction(nameof(FileTransfer));
     }
 
