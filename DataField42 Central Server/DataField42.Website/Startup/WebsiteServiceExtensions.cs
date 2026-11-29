@@ -20,6 +20,10 @@ public static class WebsiteServiceExtensions
             // The admin page reads job states by name, not by their position in the enum.
             .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
+        // The file transfer page uploads gigabyte archives as a plain request body rather than as a
+        // form, so its token travels in a header instead of a form field.
+        services.AddAntiforgery(options => options.HeaderName = "RequestVerificationToken");
+
         services.AddMemoryCache();
         services.AddHttpClient<MasterServerClient>(client => client.Timeout = TimeSpan.FromSeconds(10));
 
