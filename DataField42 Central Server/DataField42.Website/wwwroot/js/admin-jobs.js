@@ -2,8 +2,8 @@
 //
 // The forms work on their own as ordinary posts. This takes them over: it sends them with fetch,
 // draws the card from the state the server answers with, and polls while anything runs. When a job
-// ends, the parts of the page that show its result are fetched again and swapped in, so nothing
-// reloads and nothing the person was doing is lost.
+// ends, the parts of the page that show its result are swapped in again by admin-regions.js, so
+// nothing reloads and nothing the person was doing is lost.
 (() => {
     'use strict';
 
@@ -94,22 +94,6 @@
         message.hidden = !text;
     };
 
-    // The parts of the page that show what a job produced. They are fetched from the server again
-    // and swapped in; everything around them is left exactly as it is.
-    const refreshRegions = async () => {
-        const regions = document.querySelectorAll('[data-region]');
-        if (!regions.length) return;
-
-        const response = await fetch(location.href, { headers: { Accept: 'text/html' } });
-        if (!response.ok) return;
-
-        const fresh = new DOMParser().parseFromString(await response.text(), 'text/html');
-        for (const region of regions) {
-            const replacement = fresh.querySelector(`[data-region="${CSS.escape(region.dataset.region)}"]`);
-            if (replacement) region.replaceWith(replacement);
-        }
-    };
-
     // Polls for as long as something runs, then stops: an idle page makes no requests.
     const poll = async () => {
         if (polling) return;
@@ -138,7 +122,7 @@
                 const finished = [...running].some(id => !nowRunning.has(id));
                 running = nowRunning;
 
-                if (finished) await refreshRegions();
+                if (finished) await window.AdminPage.refreshRegions();
                 if (running.size === 0) break;
 
                 await sleep(pollInterval);
