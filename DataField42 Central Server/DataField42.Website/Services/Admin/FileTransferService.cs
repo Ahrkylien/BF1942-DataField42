@@ -128,15 +128,18 @@ public sealed class FileTransferService(IOptions<WebsiteOptions> options, Checks
         }
     }
 
+    /// <summary>
+    /// Removes a file that is only in the way, where failing to remove it is not worth failing over:
+    /// what is left behind is written over or ignored the next time round.
+    /// </summary>
     private static void TryDelete(string path)
     {
         try
         {
             File.Delete(path);
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // An abandoned part file is harmless: the next upload writes over it.
         }
     }
 
@@ -151,7 +154,8 @@ public sealed class FileTransferService(IOptions<WebsiteOptions> options, Checks
             return null;
 
         var archive = ReadArchive();
-        DateTime? appliedUtc = GetAppliedUtc();
+        DateTime? appliedUtc = GetMarkerUtc(AppliedMarkerPath);
+        bool unfinished = appliedUtc is null && GetMarkerUtc(ApplyingMarkerPath) is not null;
         var rules = new List<TransferRule>();
         var issues = new List<TransferIssue>();
 
@@ -159,10 +163,18 @@ public sealed class FileTransferService(IOptions<WebsiteOptions> options, Checks
         {
             rules = await ReadRulesAsync(cancellationToken);
 
-            // Rules that have been applied cannot be checked again: the collection has moved on, and
-            // they would all look wrong.
-            if (appliedUtc is null)
+            // Rules that have been applied, whole or in part, cannot be checked against the
+            // collection again: it has moved on, and they would all look wrong.
+            if (appliedUtc is null && !unfinished)
                 issues.AddRange(TransferValidator.Validate(rules, _options.ModsDirectory, path => File.Exists(Path.Combine(_options.ModsDirectory, path)), archive));
+
+            if (unfinished)
+                issues.Add(new TransferIssue(
+                    TransferIssueSeverity.Warning,
+                    null,
+                    "",
+                    "An earlier apply stopped before it finished, so the rules have already changed part of the collection and cannot be checked against it. "
+                        + "Applying again runs them over the state that apply left: the ones already carried out are reported as errors in the log and skipped, and the archive is unpacked again."));
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
@@ -181,13 +193,13 @@ public sealed class FileTransferService(IOptions<WebsiteOptions> options, Checks
     }
 
     /// <summary>
-    /// When the uploaded rules were applied, or <see langword="null"/> if they have not been. The
-    /// record is a file written when an apply finishes; uploading anything afterwards makes it older
-    /// than the upload, which is what starts the next transfer from the beginning.
+    /// When one of the markers beside the uploads was written, or <see langword="null"/> when it is
+    /// not there or is older than the newest upload: uploading anything makes both markers stale,
+    /// which is what starts the next transfer from the beginning.
     /// </summary>
-    private DateTime? GetAppliedUtc()
+    private DateTime? GetMarkerUtc(string path)
     {
-        var marker = ToFileInfo(AppliedMarkerPath);
+        var marker = ToFileInfo(path);
         if (marker is null)
             return null;
 
@@ -195,7 +207,16 @@ public sealed class FileTransferService(IOptions<WebsiteOptions> options, Checks
         return newestUpload is null || marker.LastWriteTimeUtc >= newestUpload ? marker.LastWriteTimeUtc : null;
     }
 
+    /// <summary>
+    /// Written when an apply finishes.
+    /// </summary>
     private string AppliedMarkerPath => Path.Combine(WorkingDirectory, "applied.txt");
+
+    /// <summary>
+    /// Written when an apply begins and removed when it finishes, so one that stops partway leaves
+    /// it behind and the next preview knows the collection was already changed in part.
+    /// </summary>
+    private string ApplyingMarkerPath => Path.Combine(WorkingDirectory, "applying.txt");
 
     /// <summary>
     /// Stage 2: applies the uploaded rules and unpacks the uploaded archive.
@@ -216,6 +237,9 @@ public sealed class FileTransferService(IOptions<WebsiteOptions> options, Checks
         var rules = plan.Rules;
 
         string modsDirectory = _options.ModsDirectory;
+
+        Directory.CreateDirectory(WorkingDirectory);
+        await File.WriteAllTextAsync(ApplyingMarkerPath, DateTime.UtcNow.ToString("O"), cancellationToken);
 
         jobContext.BeginStep("Creating folders");
         foreach (var rule in rules)
@@ -257,6 +281,7 @@ public sealed class FileTransferService(IOptions<WebsiteOptions> options, Checks
             TrySetLastWriteTime(Path.Combine(modsDirectory, rule.Path), rule.ModifiedDate!.Value, jobContext);
 
         await File.WriteAllTextAsync(AppliedMarkerPath, DateTime.UtcNow.ToString("O"), cancellationToken);
+        TryDelete(ApplyingMarkerPath);
         jobContext.Log("Done.");
     }
 
@@ -397,10 +422,39 @@ public sealed class FileTransferService(IOptions<WebsiteOptions> options, Checks
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            entry.ExtractToFile(destination, overwrite: true);
-            File.SetLastWriteTime(destination, entry.LastWriteTime.DateTime);
+            Extract(entry, destination, jobContext);
 
             jobContext.Advance();
+        }
+    }
+
+    /// <summary>
+    /// Unpacks one entry over whatever is in its place.
+    ///
+    /// The entry's contents are copied into a file created here rather than unpacked with
+    /// <see cref="ZipFileExtensions.ExtractToFile(ZipArchiveEntry, string, bool)"/>, which gives the
+    /// new file the permissions the archive recorded for it. An archive built on Windows can carry a
+    /// mode with no write bit, and on a network share that becomes a read-only file: unwritable, so
+    /// every later transfer fails on it as well. A file created here is writable like any other.
+    ///
+    /// A file that cannot be written is reported and the rest of the archive is unpacked anyway, the
+    /// same way a rule that cannot be applied is: one file among thousands is no reason to abandon
+    /// the transfer halfway.
+    /// </summary>
+    private void Extract(ZipArchiveEntry entry, string destination, JobContext jobContext)
+    {
+        try
+        {
+            using (var source = entry.Open())
+            using (var target = File.Create(destination))
+                source.CopyTo(target);
+
+            File.SetLastWriteTime(destination, entry.LastWriteTime.DateTime);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(ex, "Could not unpack {Entry} to {Destination}", entry.FullName, destination);
+            jobContext.Log($"ERROR: cannot unpack {entry.FullName}: {ex.Message}");
         }
     }
 
