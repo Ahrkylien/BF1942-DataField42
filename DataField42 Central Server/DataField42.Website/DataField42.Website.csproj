@@ -26,9 +26,7 @@
   <ItemGroup>
     <!-- Read from the content root at run time, so they have to travel with the published app. -->
     <Content Include="db\schema.sql" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Resources\**\*" Exclude="Resources\**\*.json" CopyToOutputDirectory="PreserveNewest" />
-    <!-- JSON is content by default, so this only adds the copy. -->
-    <Content Update="Resources\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Resources\**\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
