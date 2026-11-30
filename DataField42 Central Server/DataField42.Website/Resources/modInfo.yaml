@@ -1,15 +1,37 @@
+ActionBF:
+  fullName: Action Battlefield
+Aftermath:
+  fullName: Aftermath
+Area51:
+  fullName: Area 51
+BattleMobile:
+  fullName: Battle Mobile
 bf1918:
   fullName: BF1918
+bf1919:
+  fullName: BF1919
 bf1941:
   fullName: BF1941
 BF1942:
   fullName: BF1942
 BF2:
   fullName: BF2
+BF40k:
+  fullName: Battlefield 40k
 bfheroes:
   fullName: Battlefield Heroes
 BFGP:
   fullName: "Battlefield: Grand Prix"
+bfpro:
+  fullName: Battlefield Pro
+bg42:
+  fullName: BattleGroup42
+bosin:
+  fullName: Bosin
+CEMOD:
+  fullName: Code Name Eagle
+cisbhd:
+  fullName: "The Conflict in Somalia: Black Hawk Down"
 comike:
   fullName: Comike
 DC2:
@@ -20,61 +42,111 @@ DC_Realism:
   fullName: Desert Combat Realism
 DC_Extended:
   fullName: Desert Combat Extended
+DeadCities:
+  fullName: Dead Cities
 DesertCombat:
   fullName: Desert Combat
+DEV_GHIBLIMOD:
+  fullName: Ghibli
 EoD:
   fullName: Eve of Destruction
+FC:
+  fullName: Fast Cars
+FCV:
+  fullName: Fast Cars Vintage
 FH:
   fullName: Forgotten Hope
+FHO:
+  fullName: Foggoten Hope Ohka
 FHSW:
   fullName: Forgotten Hope Secret Weapons
 fhtmod:
   fullName: Forgotten Honour
 FinnWars:
   fullName: Finnish Wars
+Fragfield:
+  fullName: Fragfield
 fun_racing:
   fullName: Fun Racing
+G_Pack:
+  fullName: G Pack
 GCMOD:
   fullName: Galactic Conquest
 GC_Redux:
   fullName: Galactic Conquest Redux
 GCN_Mario_Kart:
   fullName: GCN Mario Kart
+HomeFront:
+  fullName: Home Front
 HydroRacers:
   fullName: Hydro Racers
+imoutoMOD:
+  fullName: Imouto
+Infantry:
+  fullName: Infantry
 interstate:
   fullName: Interstate 82
 LotRisingSun:
   fullName: Light of the Rising Sun
+MechaAction:
+  fullName: Mecha Action
 ohanami:
   fullName: Ohanami
+Operation Yugoslavia Rise and Fall:
+  fullName: "Operation Yugoslavia: Rise and Fall"
 ParallelWorld:
   fullName: Parallel World
+Pirates:
+  fullName: Pirates
 PUBF:
   fullName: Player Unknown's Battlefield
 raised_fist:
   fullName: Raised Fist
 RCMappack:
   fullName: Russian Comrade Mappack
+REF:
+  fullName: Realistic European Frontline
+RX78:
+  fullName: RX-78
+SASUKE:
+  fullName: SASUKE
 sengoku:
   fullName: Sengoku
+SengokuXtrm:
+  fullName: Sengoku eXtreme
+siege:
+  fullName: Siege
 SilentHeroes:
   fullName: Silent Heroes
 soccer:
   fullName: Soccer
 Stargate_BFM:
   fullName: Stargate
+Swaffy'sMod:
+  fullName: Swaffy's Mod
 tgw:
   fullName: The Great War
+Throw:
+  fullName: Throw
+Transformers:
+  fullName: Transformers
+TSP:
+  fullName: The Sharpest Point
+WarFront:
+  fullName: WarFront
 wasteland2042:
   fullName: Wasteland 2042
+wwiireality:
+  fullName: WWII Reality
+xbf:
+  fullName: Xtreme Battlefield
 XPack1:
   fullName: The Road to Rome
 XPack2:
   fullName: Secret Weapons of WWII
-cisbhd:
-  fullName: "The Conflict in Somalia: Black Hawk Down"
 XWWII:
   fullName: Experience WWII
-xbf:
-  fullName: Xtreme Battlefield
+XWWIIX:
+  fullName: Experience WWII X
+zquake:
+  fullName: zQuake
