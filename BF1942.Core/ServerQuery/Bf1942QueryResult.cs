@@ -59,7 +59,7 @@ public class Bf1942QueryResult
     public int Cpu { get; init; }
     public int Status { get; init; }
 
-    public int TicketRatio { get; init; }
+    public int? TicketRatio { get; init; }
     public int SpawnDelay { get; init; }
     public int SpawnWaveTime { get; init; }
     public string TkMode { get; init; }
@@ -127,7 +127,7 @@ public class Bf1942QueryResult
         Cpu = Int(properties, "cpu");
         Status = Int(properties, "status");
 
-        TicketRatio = IntWithPostfix(properties, "ticket_ratio", '%');
+        TicketRatio = OptionalIntWithPostfix(properties, "ticket_ratio", '%');
         SpawnDelay = IntWithPostfix(properties, "spawn_delay", 's');
         SpawnWaveTime = IntWithPostfix(properties, "spawn_wave_time", 's');
         TkMode = Str(properties, "tk_mode");
@@ -234,4 +234,7 @@ public class Bf1942QueryResult
     private static string? OptionalStr(Dictionary<string, string> p, string key) => p.ContainsKey(key) ? Str(p, key) : null;
 
     private static int? OptionalInt(Dictionary<string, string> p, string key) => p.ContainsKey(key) ? Int(p, key) : null;
+
+    private static int? OptionalIntWithPostfix(Dictionary<string, string> p, string key, char postfix) =>
+        p.ContainsKey(key) ? IntWithPostfix(p, key, postfix) : null;
 }

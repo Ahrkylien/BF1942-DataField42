@@ -119,7 +119,7 @@ else
 			@Setting("Name Tag Distance", $"{status.NameTagDistance}m")
 			@Setting("Name Tag Distance Scope", $"{status.NameTagDistanceScope}m")
 			@Setting("Number of Rounds", status.NumberOfRounds?.ToString() ?? "unlimited")
-			@Setting("Ticket Ratio", $"{status.TicketRatio}%")
+			@Setting("Ticket Ratio", status.TicketRatio is { } ticketRatio ? $"{ticketRatio}%" : null)
 			@Setting("Team Ratio (Axis:Allied)", $"{status.AxisTeamRatio}:{status.AlliedTeamRatio}")
 			@Setting("Spawn Delay", $"{status.SpawnDelay}s")
 			@Setting("Spawn Wave Time", $"{status.SpawnWaveTime}s")
