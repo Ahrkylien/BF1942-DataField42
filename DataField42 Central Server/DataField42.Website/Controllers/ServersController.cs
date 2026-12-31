@@ -7,6 +7,7 @@ using DataField42.Website.Data.Entities;
 using DataField42.Website.Models;
 using DataField42.Website.Services;
 using DataField42.Website.Services.ServerQuery;
+using DataField42.Website.Services.Tracking;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -21,6 +22,8 @@ public sealed class ServersController(
     ServerListService serverList,
     Scoreboard scoreboard,
     MapPresenter presenter,
+    TrackerSettingsStore trackerSettings,
+    RoundStartCounter roundStarts,
     IOptions<WebsiteOptions> options,
     PlayerActivityStatistics statistics) : Controller
 {
@@ -157,6 +160,8 @@ public sealed class ServersController(
         var players = scoreboard.Build(status?.Players);
         var (team1, team2) = BuildTeamSummaries(players);
         var mapBanner = status is null ? null : await FindMapAsync(status.GameId, status.MapName, cancellationToken);
+        var settings = trackerSettings.Current;
+        int roundStartCount = trackedServer?.GamePort is { } gamePort ? roundStarts.Count(ip, gamePort, settings.Window) : 0;
 
         var model = new ServerRoundPageViewModel
         {
@@ -165,6 +170,8 @@ public sealed class ServersController(
             Name = string.IsNullOrEmpty(status?.HostName) ? trackedServer?.Name : status.HostName,
             Ip = ip,
             GamePort = status?.HostPort ?? (uint?)trackedServer?.GamePort,
+            IsUnhealthy = settings.IsUnhealthy(roundStartCount),
+            RoundStartsText = IsAdmin && trackedServer is not null ? $"{roundStartCount} round starts in the last {settings.WindowMinutes} minutes (unhealthy from {settings.UnhealthyRoundStarts})" : null,
             QueryPort = queryPort,
             Status = status,
             Players = players,
@@ -336,7 +343,7 @@ public sealed class ServersController(
     /// </summary>
     private async Task<List<RoundListItemViewModel>> LoadRoundsAsync(int serverId, int roundCount, CancellationToken cancellationToken)
     {
-        // The newest round is the one in progress, which has no result yet, so it is skipped.
+        // The newest round is usually the one in progress, which has no result yet, so it is skipped.
         var rounds = await context.Rounds
             .AsNoTracking()
             .Where(round => round.ServerId == serverId && round.HasHadPlayers == 1)
@@ -344,8 +351,10 @@ public sealed class ServersController(
             .Take(roundCount + 1)
             .ToListAsync(cancellationToken);
 
-        if (rounds.Count > 0)
+        if (rounds.Count > 0 && rounds[0].EndTime is null)
             rounds.RemoveAt(0);
+        else if (rounds.Count > roundCount)
+            rounds.RemoveAt(roundCount);
 
         var today = DateTime.Today;
         var items = new List<RoundListItemViewModel>(rounds.Count);
@@ -418,6 +427,7 @@ public sealed class ServersController(
         return new LineGraphViewModel
         {
             Samples = await statistics.GetSeriesAsync(serverId, window, cancellationToken),
+            BreakAtGaps = true,
             Annotations =
             [
                 .. annotations

@@ -16,7 +16,7 @@ public sealed class TrackerFeedReader(HttpClient httpClient, IOptions<WebsiteOpt
     /// Every server on the list, or <see langword="null"/> when the list could not be read. An empty
     /// list is an answer -- nobody is playing -- and is not the same as no answer.
     /// </summary>
-    public async Task<IReadOnlyList<TrackedServer>?> ReadAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<TrackedServer>?> Read(CancellationToken cancellationToken)
     {
         string url = options.Value.MasterServerUrl;
 

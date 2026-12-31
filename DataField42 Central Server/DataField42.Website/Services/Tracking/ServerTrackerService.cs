@@ -30,10 +30,10 @@ public sealed class ServerTrackerService(
 
             try
             {
-                if (await feed.ReadAsync(stoppingToken) is { } servers)
+                if (await feed.Read(stoppingToken) is { } servers)
                 {
                     await using var scope = scopeFactory.CreateAsyncScope();
-                    await scope.ServiceProvider.GetRequiredService<TrackingRecorder>().RecordAsync(servers, stoppingToken);
+                    await scope.ServiceProvider.GetRequiredService<TrackingRecorder>().Record(servers, stoppingToken);
                 }
                 else
                 {

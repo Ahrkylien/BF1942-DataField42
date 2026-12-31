@@ -27,6 +27,11 @@ public sealed class ServerListEntryViewModel
     public bool IsTracked { get; init; }
 
     /// <summary>
+    /// Whether the server keeps restarting, in which case its rounds are not recorded.
+    /// </summary>
+    public bool IsUnhealthy { get; init; }
+
+    /// <summary>
     /// How long ago the master server last heard from it.
     /// </summary>
     public string? QueriedAgo { get; init; }

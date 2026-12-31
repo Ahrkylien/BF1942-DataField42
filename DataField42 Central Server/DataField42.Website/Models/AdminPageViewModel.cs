@@ -1,4 +1,5 @@
 using DataField42.Website.Services.Admin.Jobs;
+using DataField42.Website.Services.Tracking;
 
 namespace DataField42.Website.Models;
 
@@ -14,6 +15,8 @@ public sealed class AdminPageViewModel
     /// mod rather than the whole collection.
     /// </summary>
     public IReadOnlyList<string> ModFolderNames { get; init; } = [];
+
+    public required TrackerSettings TrackerSettings { get; init; }
 
     public string? Message { get; init; }
 

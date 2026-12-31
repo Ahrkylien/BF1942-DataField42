@@ -3,6 +3,7 @@ using DataField42.Website.Data;
 using DataField42.Website.Data.Entities;
 using DataField42.Website.Models;
 using DataField42.Website.Services.ServerQuery;
+using DataField42.Website.Services.Tracking;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -15,6 +16,8 @@ namespace DataField42.Website.Services;
 public sealed class ServerListService(
     MasterServerClient masterServer,
     DataField42DbContext context,
+    TrackerSettingsStore trackerSettings,
+    RoundStartCounter roundStarts,
     IOptions<WebsiteOptions> options)
 {
     private readonly WebsiteOptions _options = options.Value;
@@ -28,6 +31,7 @@ public sealed class ServerListService(
     {
         var listed = await masterServer.GetServersAsync(cancellationToken);
         var tracked = await context.Servers.AsNoTracking().ToListAsync(cancellationToken);
+        var settings = trackerSettings.Current;
         var now = DateTimeOffset.Now;
 
         var entries = new List<ServerListEntryViewModel>(listed.Count);
@@ -44,6 +48,7 @@ public sealed class ServerListService(
                 Status = entry.Status,
                 PlayerCount = CorrectPlayerCount(entry.Ip, Math.Max(entry.ReportedPlayerCount ?? 0, entry.Status.NumberOfPlayers)),
                 IsTracked = match is not null,
+                IsUnhealthy = settings.IsUnhealthy(roundStarts.Count(entry.Ip, (int)entry.Status.HostPort, settings.Window)),
                 LinkPort = (match is not null ? (int)entry.Status.HostPort : entry.QueryPort) ?? 0,
                 QueriedAgo = entry.QueriedAt is { } queriedAt ? TextFormatting.Duration((now - queriedAt).TotalSeconds) : null,
                 HeartbeatAgo = entry.HeartbeatAt is { } heartbeatAt ? TextFormatting.Duration((now - heartbeatAt).TotalSeconds) : null,

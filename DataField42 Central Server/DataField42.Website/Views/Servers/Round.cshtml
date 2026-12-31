@@ -15,12 +15,24 @@
             + $"{System.Net.WebUtility.HtmlEncode(text)}<br>");
     }
 }
+@if (Model.RoundStartsText is not null)
+{
+	<div class='sideTextAnchor'><div class='sideText'>@Model.RoundStartsText</div></div>
+}
 <div class='container fullfW'>
 	<div class='titleBox'>
 		@Model.Name
 		<span class='subTitle'>@Model.Ip:@Model.GamePort</span>
 	</div>
 </div>
+@if (Model.IsUnhealthy)
+{
+	<div class='container fullfW'>
+		<div class='subtitleBox' style='color:#c33c3c;'>
+			<span class='material-icons' style='font-size:14px;'>warning</span> Unhealthy: this server keeps restarting, so its rounds are not recorded
+		</div>
+	</div>
+}
 @if (!Model.IsLive)
 {
 	<div class='container fullfW'>

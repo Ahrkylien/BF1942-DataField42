@@ -38,6 +38,8 @@ public static class WebsiteServiceExtensions
 
         // The servers tracker, which records round history from the master server.
         services.AddHttpClient<TrackerFeedReader>(client => client.Timeout = TimeSpan.FromSeconds(30));
+        services.AddSingleton<TrackerSettingsStore>();
+        services.AddSingleton<RoundStartCounter>();
         services.AddScoped<TrackingRecorder>();
         services.AddHostedService<ServerTrackerService>();
 

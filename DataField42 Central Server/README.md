@@ -280,6 +280,12 @@ its current round started, and the status its last finished round ended with. Fr
   winner (the team with more tickets, or a draw), the scoreboard, the most players, and the average
   number of players weighted by how long each count held.
 
+A server that keeps crashing starts a new round at every restart. From a number of round starts within a
+period, 30 in 120 minutes unless changed on `/Admin`, it is unhealthy: its last round is ended, no rounds or
+player numbers are recorded for it, and the server list and its page say so. It is healthy again once the
+count drops below the limit. The counts are kept in memory, and read back from the recorded rounds after a
+restart of the site. The two numbers are kept in `tracker_settings.json`, in the file transfer folder.
+
 Times are stored in the local time of the machine, as the history always was, so keep the server's time
 zone the same when moving the tracker. The one minute and the five-second retry, when the master server
 cannot be read, are fixed in the code; a failure on one server skips that server for that pass and nothing else.

@@ -18,7 +18,7 @@
 		else
 		{
 			<tr class='pointer@(server.PlayerCount != 0 ? " popu" : "")' onclick="document.location = 'Server/@(server.IsTracked ? "" : "FromQueryPort/")@server.Ip:@server.LinkPort';">
-				<td>@if (server.Status.HasPassword) {<span class='material-icons' style='font-size:14px;color:#c33c3c;'>lock</span>}</td>
+				<td>@await Html.PartialAsync("_ServerIcons", server)</td>
 				<td>@server.Status.HostName</td>
 				<td>@server.Ip:@server.Status.HostPort</td>
 				<td>@server.PlayerCount/@server.Status.MaximumNumberOfPlayers@if (server.Status.ReservedSlots != 0) {@($"({server.Status.ReservedSlots})")}</td>

@@ -70,5 +70,15 @@ public sealed class ServerRoundPageViewModel
 
     public int NumberOfRoundsListed { get; init; }
 
+    /// <summary>
+    /// Whether the server keeps restarting, in which case its rounds are not recorded.
+    /// </summary>
+    public bool IsUnhealthy { get; init; }
+
+    /// <summary>
+    /// How many rounds the server started lately against the limit, for admins only.
+    /// </summary>
+    public string? RoundStartsText { get; init; }
+
     public LineGraphViewModel? PlayerNumbers { get; init; }
 }

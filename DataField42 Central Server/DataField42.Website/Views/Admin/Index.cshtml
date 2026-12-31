@@ -66,6 +66,18 @@
 		</form>
 	</div>
 </div>
+<div class='container fullW'>
+	<div class='textBox'>
+		<div style='font-weight:bold;font-size:20px;'>Unhealthy servers</div>
+		<div style='color:#8a8a8a;'>A server that keeps crashing starts a new round at every restart. From this many round starts it is marked unhealthy and its rounds are not recorded.</div>
+		<form method="post" action="/Admin/TrackerSettings" style='margin-top:12px;'>
+			@Html.AntiForgeryToken()
+			<input class="inline" name="UnhealthyRoundStarts" type="number" min="2" max="1000" required value="@Model.TrackerSettings.UnhealthyRoundStarts" style='width:80px;'> round starts in
+			<input class="inline" name="WindowMinutes" type="number" min="1" max="1440" required value="@Model.TrackerSettings.WindowMinutes" style='width:80px;'> minutes
+			<button class='btn inline' type="submit" style='margin-left:10px;'>Save</button>
+		</form>
+	</div>
+</div>
 <div class='container fullfW'>
 	<div class='titleBox'>Maintenance</div>
 </div>

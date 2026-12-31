@@ -3,6 +3,7 @@ using DataField42.Website.Models;
 using DataField42.Website.Security;
 using DataField42.Website.Services.Admin;
 using DataField42.Website.Services.Admin.Jobs;
+using DataField42.Website.Services.Tracking;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -19,7 +20,8 @@ public sealed class AdminController(
     DataField42DbContext context,
     JobRunner jobRunner,
     JobRunStore runStore,
-    FileTransferService fileTransfer) : Controller
+    FileTransferService fileTransfer,
+    TrackerSettingsStore trackerSettings) : Controller
 {
     /// <summary>
     /// The largest upload accepted, which has to fit a full collection update.
@@ -46,9 +48,27 @@ public sealed class AdminController(
                 .OrderBy(mod => mod.FolderName)
                 .Select(mod => mod.FolderName!)
                 .ToListAsync(cancellationToken),
+            TrackerSettings = trackerSettings.Current,
             Message = TempData["Message"] as string,
             ErrorMessage = TempData["ErrorMessage"] as string,
         });
+    }
+
+    [HttpPost("TrackerSettings")]
+    [ValidateAntiForgeryToken]
+    public IActionResult SaveTrackerSettings([FromForm] TrackerSettings settings)
+    {
+        if (ModelState.IsValid)
+        {
+            trackerSettings.Save(settings);
+            TempData["Message"] = "Saved.";
+        }
+        else
+        {
+            TempData["ErrorMessage"] = string.Join(" ", ModelState.Values.SelectMany(value => value.Errors).Select(error => error.ErrorMessage));
+        }
+
+        return RedirectToAction(nameof(Index));
     }
 
     /// <summary>

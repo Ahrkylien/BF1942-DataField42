@@ -28,10 +28,15 @@ function convertTZ(date, tzString, format) {
 var timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 dataRaw = @Html.Raw(Model.SamplesJson)
 
+// A recorded count changes within minutes of the sample before it, so two different counts further apart have a gap between them.
+function isUnrecordedGap(previous, current) {
+	return @Json.Serialize(Model.BreakAtGaps) && previous[1] != current[1] && new Date(current[0]) - new Date(previous[0]) > 5 * 60 * 1000;
+}
+
 dataConverted = [];
 for (i in dataRaw){
-	// Prepend with NaN if its a 0 with a 0 before it
-	if (dataRaw[i][1] == 0 && i > 0 && dataRaw[i-1][1] == 0)
+	// Prepend with NaN, which breaks the line, if its a 0 with a 0 before it or if nothing was recorded in between
+	if (i > 0 && (dataRaw[i][1] == 0 && dataRaw[i-1][1] == 0 || isUnrecordedGap(dataRaw[i-1], dataRaw[i])))
 		dataConverted.push({'x': convertTZ(dataRaw[i][0], timeZone), 'y': NaN});
 	dataConverted.push({'x': convertTZ(dataRaw[i][0], timeZone), 'y': dataRaw[i][1]});
 }

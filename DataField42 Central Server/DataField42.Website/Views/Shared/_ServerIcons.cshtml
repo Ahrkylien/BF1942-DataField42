@@ -1,0 +1,3 @@
+@model ServerListEntryViewModel
+@if (Model.Status.HasPassword) {<span class='material-icons' style='font-size:14px;color:#c33c3c;'>lock</span>}
+@if (Model.IsUnhealthy) {<span class='material-icons' style='font-size:14px;color:#c9b037;' title='Unhealthy: keeps restarting, so its rounds are not recorded'>warning</span>}

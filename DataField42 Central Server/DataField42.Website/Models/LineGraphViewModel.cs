@@ -15,6 +15,11 @@ public sealed class LineGraphViewModel
 
     public required IReadOnlyList<PlayerCountSample> Samples { get; init; }
 
+    /// <summary>
+    /// Whether to leave the line out where nothing was recorded. Only for recorded counts: calculated points can be far apart without a gap.
+    /// </summary>
+    public bool BreakAtGaps { get; init; }
+
     public IReadOnlyList<GraphAnnotation> Annotations { get; init; } = [];
 
     /// <summary>
