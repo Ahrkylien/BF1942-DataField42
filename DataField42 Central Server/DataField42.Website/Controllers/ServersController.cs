@@ -171,7 +171,8 @@ public sealed class ServersController(
             Ip = ip,
             GamePort = status?.HostPort ?? (uint?)trackedServer?.GamePort,
             IsUnhealthy = settings.IsUnhealthy(roundStartCount),
-            RoundStartsText = IsAdmin && trackedServer is not null ? $"{roundStartCount} round starts in the last {settings.WindowMinutes} minutes (unhealthy from {settings.UnhealthyRoundStarts})" : null,
+            RoundStartCount = IsAdmin && trackedServer is not null ? roundStartCount : null,
+            TrackerSettings = settings,
             QueryPort = queryPort,
             Status = status,
             Players = players,
@@ -221,6 +222,7 @@ public sealed class ServersController(
         var model = new ServerRoundPageViewModel
         {
             IsLive = false,
+            TrackerSettings = trackerSettings.Current,
             StartDateTime = startDateTime,
             Name = trackedServer.Name,
             Ip = ip,

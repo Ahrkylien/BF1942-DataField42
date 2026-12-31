@@ -520,17 +520,6 @@ div.team2:hover{
     position: relative;
     top: -17px;
 }
-.sideTextAnchor{
-	position:relative;
-}
-.sideText{
-	position:absolute;
-	top:5px;
-	right:100%;
-	writing-mode:vertical-rl;
-	transform:rotate(180deg);
-	white-space:nowrap;
-}
 .mapMenu{
     position: absolute;
     width: 37px;
@@ -819,7 +808,7 @@ div.team2:hover{
 	overflow:hidden;
 }
 
-.mapLenth, .sideText{
+.mapLenth{
 	display:none;
 }
 }

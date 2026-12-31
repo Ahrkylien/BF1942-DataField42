@@ -15,9 +15,17 @@
             + $"{System.Net.WebUtility.HtmlEncode(text)}<br>");
     }
 }
-@if (Model.RoundStartsText is not null)
+@if (Model.RoundStartCount is { } roundStartCount)
 {
-	<div class='sideTextAnchor'><div class='sideText'>@Model.RoundStartsText</div></div>
+	@* A note in the left margin, which falls off the page when the window is too narrow for it. *@
+	<link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=swap" rel="stylesheet">
+	<div style='position:relative;'>
+		<div style="position:absolute;top:15px;right:100%;width:170px;margin-right:20px;text-align:center;transform:rotate(-3deg);color:@(Model.IsUnhealthy ? "#c33c3c" : "#c9b037");font-family:'Permanent Marker',cursive;font-size:18px;line-height:22px;">
+			<div style='font-family:inherit;font-size:52px;line-height:56px;'>@roundStartCount</div>
+			round starts<br>in @Model.TrackerSettings.WindowMinutes minutes
+			<div style='font-family:inherit;margin-top:8px;font-size:14px;color:#8a8a8a;'>unhealthy from @Model.TrackerSettings.UnhealthyRoundStarts</div>
+		</div>
+	</div>
 }
 <div class='container fullfW'>
 	<div class='titleBox'>

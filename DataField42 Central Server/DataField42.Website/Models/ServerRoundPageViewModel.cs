@@ -1,4 +1,5 @@
 using DataField42.Website.Services.ServerQuery;
+using DataField42.Website.Services.Tracking;
 
 namespace DataField42.Website.Models;
 
@@ -76,9 +77,11 @@ public sealed class ServerRoundPageViewModel
     public bool IsUnhealthy { get; init; }
 
     /// <summary>
-    /// How many rounds the server started lately against the limit, for admins only.
+    /// How many rounds the server started within the tracker's window, for admins only.
     /// </summary>
-    public string? RoundStartsText { get; init; }
+    public int? RoundStartCount { get; init; }
+
+    public required TrackerSettings TrackerSettings { get; init; }
 
     public LineGraphViewModel? PlayerNumbers { get; init; }
 }
