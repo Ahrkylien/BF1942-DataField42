@@ -23,6 +23,7 @@ public sealed class TrackingRecorder(DataField42DbContext context, TrackerSettin
         var pass = Stopwatch.StartNew();
 
         var settings = settingsStore.Current;
+        roundStarts.Add(servers);
 
         foreach (var server in servers)
         {
@@ -61,12 +62,6 @@ public sealed class TrackingRecorder(DataField42DbContext context, TrackerSettin
         var server = await FindOrCreateServer(tracked, cancellationToken);
         var current = tracked.Current;
 
-        if (!roundStarts.Knows(tracked.Ip, current.HostPort))
-            roundStarts.Add(tracked.Ip, current.HostPort, await LoadRoundStarts(server, tracked.RoundStartedAt, settings.Window, now, cancellationToken), settings.Window);
-
-        if (tracked.RoundStartedAt is { } roundStart)
-            roundStarts.Add(tracked.Ip, current.HostPort, [roundStart], settings.Window);
-
         if (settings.IsUnhealthy(roundStarts.Count(tracked.Ip, current.HostPort, settings.Window)))
         {
             await EndLastRound(server, now, cancellationToken);
@@ -94,25 +89,6 @@ public sealed class TrackingRecorder(DataField42DbContext context, TrackerSettin
 
         if (tracked.LastFinished is { } finished)
             await FinishRound(server, finished, cancellationToken);
-    }
-
-    /// <summary>
-    /// The recent round starts of a server as the history has them, for after a restart of the site.
-    /// The rounds of an unhealthy server are not recorded, so its starts are taken from before it became unhealthy
-    /// and moved up to the start of the round in progress, which is the last restart that is known.
-    /// </summary>
-    private async Task<IEnumerable<DateTime>> LoadRoundStarts(Server server, DateTime? roundStartedAt, TimeSpan window, DateTime now, CancellationToken cancellationToken)
-    {
-        var rounds = context.Rounds.Where(round => round.ServerId == server.Id && round.StartTime != null);
-        var last = await rounds.OrderByDescending(round => round.StartTime).Select(round => new { round.EndTime, round.WinningTeamNumber }).FirstOrDefaultAsync(cancellationToken);
-
-        // Only EndLastRound ends a round without a winner.
-        var until = last is { EndTime: { } unhealthySince, WinningTeamNumber: null } ? unhealthySince : now;
-        var from = until - window;
-        var starts = await rounds.Where(round => round.StartTime >= from).Select(round => round.StartTime!.Value).ToListAsync(cancellationToken);
-
-        var shift = roundStartedAt > until ? roundStartedAt.Value - until : TimeSpan.Zero;
-        return starts.Select(start => start + shift);
     }
 
     private async Task<Server> FindOrCreateServer(TrackedServer tracked, CancellationToken cancellationToken)
@@ -200,7 +176,7 @@ public sealed class TrackingRecorder(DataField42DbContext context, TrackerSettin
 
     /// <summary>
     /// Ends the last recorded round of a server that became unhealthy, if it is still open, since nothing else will.
-    /// It gets no winner, which is how <see cref="LoadRoundStarts"/> recognises an unhealthy server.
+    /// It gets no winner, since the round was never finished.
     /// </summary>
     private async Task EndLastRound(Server server, DateTime now, CancellationToken cancellationToken)
     {

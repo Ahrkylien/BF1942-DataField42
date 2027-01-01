@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using DataField42.Website.Configuration;
@@ -21,9 +20,7 @@ public sealed partial class HeartbeatRegistry(IOptions<WebsiteOptions> options, 
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(3);
 
     private readonly Lock _lock = new();
-    private List<Record>? _records;
-
-    private string RecordsPath => Path.Combine(options.Value.FileTransferDirectory, "heartbeat_records.json");
+    private readonly JsonFile<List<Record>> _file = new(Path.Combine(options.Value.FileTransferDirectory, "heartbeat_records.json"), logger);
 
     /// <summary>
     /// Notes that a server is there. What it calls its version is kept only if it looks like one, since
@@ -40,44 +37,13 @@ public sealed partial class HeartbeatRegistry(IOptions<WebsiteOptions> options, 
         using (_lock.EnterScope())
         {
             var now = DateTime.Now;
-            var records = Records();
+            var records = _file.Value;
 
             // One record per server, the latest, and none that has gone quiet.
             records.RemoveAll(record => record.Ip == ip || now - ParseTime(record) > Lifetime);
             records.Add(new Record(ip, version, now.ToString(TimeFormat, CultureInfo.InvariantCulture)));
 
-            Save(records);
-        }
-    }
-
-    private List<Record> Records()
-    {
-        if (_records is not null)
-            return _records;
-
-        try
-        {
-            _records = File.Exists(RecordsPath) ? JsonSerializer.Deserialize<List<Record>>(File.ReadAllText(RecordsPath)) ?? [] : [];
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
-        {
-            logger.LogWarning(ex, "Could not read {Path}; starting with no heartbeats", RecordsPath);
-            _records = [];
-        }
-
-        return _records;
-    }
-
-    private void Save(List<Record> records)
-    {
-        try
-        {
-            Directory.CreateDirectory(options.Value.FileTransferDirectory);
-            File.WriteAllText(RecordsPath, JsonSerializer.Serialize(records));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            logger.LogWarning(ex, "Could not write {Path}", RecordsPath);
+            _file.Save(records);
         }
     }
 

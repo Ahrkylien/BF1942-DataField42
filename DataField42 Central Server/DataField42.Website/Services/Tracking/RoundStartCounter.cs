@@ -1,33 +1,47 @@
-using System.Collections.Concurrent;
+using DataField42.Website.Configuration;
+using Microsoft.Extensions.Options;
 
 namespace DataField42.Website.Services.Tracking;
 
 /// <summary>
-/// Remembers when each server recently started a round, which is how a server that keeps crashing is recognised: every restart starts one.
+/// Remembers when each server started a round in the past 24 hours, which is how a server that keeps crashing is recognised: every restart starts one.
 /// </summary>
 /// <remarks>
-/// It also counts the rounds of an unhealthy server, which are not recorded, so the server becomes healthy again once it stops restarting.
+/// The rounds of an unhealthy server are not in the history, so the starts are kept in <c>round_starts.json</c>, next to the file transfer's working files,
+/// for after a restart of the site. Only the tracker adds to it, so there is one writer.
 /// </remarks>
-public sealed class RoundStartCounter(TimeProvider timeProvider)
+public sealed class RoundStartCounter(IOptions<WebsiteOptions> options, TimeProvider timeProvider, ILogger<RoundStartCounter> logger)
 {
-    private readonly ConcurrentDictionary<(string Ip, int GamePort), DateTime[]> _startsByServer = [];
+    /// <summary>
+    /// The longest window <see cref="TrackerSettings.WindowMinutes"/> allows, so that a changed window counts right at once.
+    /// </summary>
+    private static readonly TimeSpan Retention = TimeSpan.FromHours(24);
 
-    public bool Knows(string ip, int gamePort) => _startsByServer.ContainsKey((ip, gamePort));
+    private readonly JsonFile<Dictionary<string, DateTime[]>> _startsByServer = new(Path.Combine(options.Value.FileTransferDirectory, "round_starts.json"), logger);
 
     /// <summary>
-    /// Adds round starts of a server, of which the ones already known are ignored, and forgets those before <paramref name="window"/>.
+    /// Adds the start of the round each server is playing, of which the ones already known are ignored, and forgets those older than 24 hours.
     /// </summary>
-    public void Add(string ip, int gamePort, IEnumerable<DateTime> starts, TimeSpan window)
+    public void Add(IEnumerable<TrackedServer> servers)
     {
-        var windowStart = WindowStart(window);
-        _startsByServer[(ip, gamePort)] = [.. _startsByServer.GetValueOrDefault((ip, gamePort), []).Union(starts).Where(start => start >= windowStart)];
+        var oldest = StartOf(Retention);
+        var current = servers.Where(server => server.RoundStartedAt is not null).Select(server => (Key: Key(server.Ip, server.Current.HostPort), Start: server.RoundStartedAt!.Value));
+
+        _startsByServer.Save(_startsByServer.Value
+            .SelectMany(server => server.Value.Select(start => (server.Key, Start: start)))
+            .Union(current)
+            .Where(entry => entry.Start >= oldest)
+            .GroupBy(entry => entry.Key, entry => entry.Start)
+            .ToDictionary(server => server.Key, server => server.ToArray()));
     }
 
     public int Count(string ip, int gamePort, TimeSpan window)
     {
-        var windowStart = WindowStart(window);
-        return _startsByServer.GetValueOrDefault((ip, gamePort), []).Count(start => start >= windowStart);
+        var windowStart = StartOf(window);
+        return _startsByServer.Value.GetValueOrDefault(Key(ip, gamePort), []).Count(start => start >= windowStart);
     }
 
-    private DateTime WindowStart(TimeSpan window) => timeProvider.GetLocalNow().DateTime - window;
+    private DateTime StartOf(TimeSpan window) => timeProvider.GetLocalNow().DateTime - window;
+
+    private static string Key(string ip, int gamePort) => $"{ip}:{gamePort}";
 }
